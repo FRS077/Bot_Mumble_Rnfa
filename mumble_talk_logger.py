@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-# =============================================================================
-#  BOT-RNFA - mumble_talk_logger.py
-#  Auteur   : FRS077 Romuald
-#  Version  : 1.0.0
-#  Création : 13/12/2026
-#  Projet   : RNFA - https://rnfa.fr
-#  Contact  : fra485@orange.fr
-#  GitHub   : https://github.com/FRS077
-#
-#  Copyright (c) 2026 FRS077 Romuald - Licence MIT (voir le fichier LICENSE).
-#  Toute copie ou réutilisation doit conserver cette mention d'auteur.
-# =============================================================================
 """
 mumble_talk_logger.py - Bot Mumble qui enregistre qui parle, et quand.
 
@@ -20,18 +8,22 @@ le salon et écrit dans un fichier :
   - les connexions, déconnexions et changements de salon.
 
 Testé avec Python 3.13 (Debian 13) et pymumble 1.6.1.
+
+Robustesse (v2) : une erreur dans un événement Mumble (ex. KeyError 'name' quand le pseudo n'est
+pas encore connu) ne tue plus le fil de réception ; elle est écrite dans le journal du service.
+Si la connexion à Mumble reste coupée plus de 2 minutes, le bot s'arrête pour que systemd le relance.
 """
 import os
 os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
 
-__version__ = "1.0.0"
-
 import argparse
+import functools
 import logging
 import ssl
 import sys
 import threading
 import time
+import traceback
 from logging.handlers import TimedRotatingFileHandler
 
 # --- Correctif : ssl.wrap_socket n'existe plus depuis Python 3.12 -----------
@@ -51,11 +43,27 @@ from pymumble_py3.constants import (
     PYMUMBLE_CLBK_USERREMOVED, PYMUMBLE_CLBK_USERUPDATED,
     PYMUMBLE_CLBK_CONNECTED, PYMUMBLE_CLBK_DISCONNECTED,
 )
+try:
+    from pymumble_py3.constants import PYMUMBLE_CONN_STATE_CONNECTED
+except ImportError:      # ancienne version de pymumble
+    PYMUMBLE_CONN_STATE_CONNECTED = 2
+
+DOWN_MAX_SEC = 120   # connexion Mumble coupée plus longtemps : le bot s'arrête, systemd le relance
+
+
+def safe(func):
+    """Un événement ne doit jamais faire planter le bot : l'erreur est affichée (journal systemd) puis ignorée."""
+    @functools.wraps(func)
+    def wrapper(*a, **kw):
+        try:
+            return func(*a, **kw)
+        except Exception:
+            print("ERREUR dans %s :\n%s" % (func.__name__, traceback.format_exc()), file=sys.stderr, flush=True)
+    return wrapper
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="BOT-RNFA v%s - journalise qui parle sur un serveur Mumble" % __version__)
-    p.add_argument("--version", action="version", version="BOT-RNFA %s - FRS077 Romuald - rnfa.fr" % __version__)
+    p = argparse.ArgumentParser(description="Journalise qui parle sur un serveur Mumble")
     p.add_argument("--host", default=os.getenv("MUMBLE_HOST", "127.0.0.1"))
     p.add_argument("--port", type=int, default=int(os.getenv("MUMBLE_PORT", "64738")))
     p.add_argument("--user", default=os.getenv("MUMBLE_USER", "BOT-RNFA"))
@@ -99,6 +107,20 @@ class TalkLogger:
         cb.set_callback(PYMUMBLE_CLBK_CONNECTED, lambda: self.log.info("BOT     connecté à %s:%s", args.host, args.port))
         cb.set_callback(PYMUMBLE_CLBK_DISCONNECTED, lambda: self.log.info("BOT     déconnecté, nouvelle tentative..."))
         self.m.set_receive_sound(True)
+        self.down_since = None
+
+    def uname(self, user):
+        """Pseudo de l'utilisateur, ou None s'il n'est pas encore connu (le pseudo arrive parfois après l'utilisateur)."""
+        try:
+            n = user.get("name")
+        except Exception:
+            n = None
+        if not n:
+            try:
+                n = self.m.users[user["session"]].get("name")
+            except Exception:
+                n = None
+        return n or None
 
     def channel_name(self, user):
         try:
@@ -107,27 +129,40 @@ class TalkLogger:
             return "?"
 
     # --- Événements ------------------------------------------------------
+    @safe
     def on_sound(self, user, chunk):
         now = time.time()
         sess = user["session"]
         with self.lock:
             t = self.talking.get(sess)
             if t is None:
-                t = {"name": user["name"], "start": now, "last": now, "channel": self.channel_name(user)}
+                name = self.uname(user)
+                if name is None:      # pseudo pas encore connu : on attendra le prochain paquet audio
+                    return
+                t = {"name": name, "start": now, "last": now, "channel": self.channel_name(user)}
                 self.talking[sess] = t
                 self.log.info("PARLE   %-20s [%s]", t["name"], t["channel"])
             t["last"] = now
 
+    @safe
     def on_user_join(self, user):
-        self.log.info("ARRIVE  %-20s [%s]", user["name"], self.channel_name(user))
+        name = self.uname(user)
+        if name is None:
+            return
+        self.log.info("ARRIVE  %-20s [%s]", name, self.channel_name(user))
 
+    @safe
     def on_user_leave(self, user, _msg):
         self.end_talk(user["session"], time.time())
-        self.log.info("PART    %-20s", user["name"])
+        name = self.uname(user)
+        if name is not None:
+            self.log.info("PART    %-20s", name)
 
+    @safe
     def on_user_update(self, user, actions):
-        if "channel_id" in actions:
-            self.log.info("SALON   %-20s -> [%s]", user["name"], self.channel_name(user))
+        name = self.uname(user)
+        if name is not None and "channel_id" in actions:
+            self.log.info("SALON   %-20s -> [%s]", name, self.channel_name(user))
 
     # --- Fin de parole ---------------------------------------------------
     def end_talk(self, sess, now):
@@ -140,14 +175,16 @@ class TalkLogger:
     def watcher(self):
         while True:
             time.sleep(0.1)
-            now = time.time()
-            with self.lock:
-                done = [s for s, t in self.talking.items() if now - t["last"] > self.args.silence]
-            for s in done:
-                self.end_talk(s, now)
+            try:
+                now = time.time()
+                with self.lock:
+                    done = [s for s, t in self.talking.items() if now - t["last"] > self.args.silence]
+                for s in done:
+                    self.end_talk(s, now)
+            except Exception:
+                print("ERREUR watcher :\n%s" % traceback.format_exc(), file=sys.stderr, flush=True)
 
     def run(self):
-        self.log.info("BOT     BOT-RNFA v%s démarré (%s)", __version__, self.args.user)
         self.m.start()
         self.m.is_ready()
         if self.m.users.myself:
@@ -160,6 +197,18 @@ class TalkLogger:
         threading.Thread(target=self.watcher, daemon=True).start()
         while True:
             time.sleep(1)
+            # Surveillance : si le fil Mumble est mort ou la connexion reste coupée trop longtemps, on s'arrête (systemd relance le service)
+            try:
+                ok = self.m.is_alive() and self.m.connected == PYMUMBLE_CONN_STATE_CONNECTED
+            except Exception:
+                ok = False
+            if ok:
+                self.down_since = None
+            else:
+                self.down_since = self.down_since or time.time()
+                if time.time() - self.down_since > DOWN_MAX_SEC:
+                    self.log.info("BOT     connexion Mumble perdue depuis plus de %d s : arrêt pour relance", DOWN_MAX_SEC)
+                    os._exit(1)
 
 
 if __name__ == "__main__":
