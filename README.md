@@ -210,12 +210,6 @@ Si les prises de parole sont trop découpées, augmenter `--silence` à `1.0` ou
 - **logrotate** : vérifier `cat /etc/logrotate.d/mumble-server`. S'il vise
   `/var/log/mumble-server/*.log`, remplacer par `mumble-server.log` pour ne pas
   interférer avec la rotation faite par le bot.
-- Le **timeout** de `mumble-server.ini` (30 s par défaut) n'a rien à voir avec la
-  durée de parole : c'est le délai sans « ping » avant qu'un client planté soit retiré.
-- **Anti-bavard** : Mumble n'en a pas. SvxReflector en a un dans
-  `/etc/svxlink/svxreflector.conf`, section `[GLOBAL]` :
-  `SQL_TIMEOUT=180` (durée max en s) et `SQL_TIMEOUT_BLOCKTIME=60` (blocage en s).
-  Attention : le réflecteur voit RNFA-GW comme **une seule station**.
 
 ---
 
