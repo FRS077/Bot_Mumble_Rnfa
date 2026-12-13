@@ -13,7 +13,7 @@ User=mumble-server
 Group=mumble-server
 WorkingDirectory=/opt/mumble_talk_logger
 EnvironmentFile=/opt/mumble_talk_logger/env
-ExecStart=/opt/mumble_talk_logger/venv/bin/python /opt/mumble_talk_logger/mumble_talk_logger.py --host 127.0.0.1 --user BOT-RNFA --certfile /opt/mumble_talk_logger/bot-rnfa.crt --keyfile /opt/mumble_talk_logger/bot-rnfa.key --log /var/log/mumble-server/mumble_talk.log
+ExecStart=/opt/mumble_talk_logger/venv/bin/python /opt/mumble_talk_logger/mumble_talk_logger.py --host 127.0.0.1 --user BOT-RNFA --certfile /opt/mumble_talk_logger/botmumble.crt --keyfile /opt/mumble_talk_logger/botmumble.key --log /var/log/mumble-server/mumble_talk.log
 Restart=always
 RestartSec=10
 

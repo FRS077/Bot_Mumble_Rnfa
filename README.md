@@ -113,12 +113,12 @@ Un certificat auto-signé suffit.
 ```bash
 cd /opt/mumble_talk_logger
 sudo openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
-  -subj "/CN=BOT-RNFA" -keyout bot-rnfa.key -out bot-rnfa.crt
-sudo chown mumble-server:mumble-server bot-rnfa.key bot-rnfa.crt
-sudo chmod 600 bot-rnfa.key
+  -subj "/CN=BotMumble" -keyout botmumble.key -out botmumble.crt
+sudo chown mumble-server:mumble-server botmumble.key botmumble.crt
+sudo chmod 600 botmumble.key
 ```
 
-- `bot-rnfa.crt` = le certificat (public), `bot-rnfa.key` = la clé privée.
+- `botmumble.crt` = le certificat (public), `botmumble.key` = la clé privée.
 - Valable 10 ans (`-days 3650`).
 - **Garder ces deux fichiers** : pour Mumble, le certificat *est* l'identité du bot.
   Un nouveau certificat = un nouvel utilisateur (le nom peut alors être refusé si
@@ -145,8 +145,8 @@ Mettre le mot de passe entre **apostrophes simples** `'…'` (surtout s'il conti
 sudo -u mumble-server env MUMBLE_PASSWORD='le_mot_de_passe' \
   /opt/mumble_talk_logger/venv/bin/python /opt/mumble_talk_logger/mumble_talk_logger.py \
   --host 127.0.0.1 --user BOT-RNFA \
-  --certfile /opt/mumble_talk_logger/bot-rnfa.crt \
-  --keyfile /opt/mumble_talk_logger/bot-rnfa.key \
+  --certfile /opt/mumble_talk_logger/botmumble.crt \
+  --keyfile /opt/mumble_talk_logger/botmumble.key \
   --log /var/log/mumble-server/mumble_talk.log
 ```
 

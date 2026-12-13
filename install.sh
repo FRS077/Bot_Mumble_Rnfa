@@ -34,11 +34,11 @@ echo "==> 3/6 Environnement Python"
 "$DIR/venv/bin/pip" install -q opuslib protobuf 2>/dev/null || true
 
 echo "==> 4/6 Certificat du bot"
-if [ -f "$DIR/bot-rnfa.crt" ] && [ -f "$DIR/bot-rnfa.key" ]; then
+if [ -f "$DIR/botmumble.crt" ] && [ -f "$DIR/botmumble.key" ]; then
     echo "    Certificat existant conservé."
 else
     openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
-        -subj "/CN=BOT-RNFA" -keyout "$DIR/bot-rnfa.key" -out "$DIR/bot-rnfa.crt" 2>/dev/null
+        -subj "/CN=BotMumble" -keyout "$DIR/botmumble.key" -out "$DIR/botmumble.crt" 2>/dev/null
     echo "    Certificat créé (valable 10 ans)."
 fi
 
@@ -50,8 +50,8 @@ else
     printf 'MUMBLE_PASSWORD=%s\n' "$PW" > "$DIR/env"
 fi
 
-chown "$SVC_USER:$SVC_USER" "$DIR/bot-rnfa.crt" "$DIR/bot-rnfa.key" "$DIR/env"
-chmod 600 "$DIR/bot-rnfa.key" "$DIR/env"
+chown "$SVC_USER:$SVC_USER" "$DIR/botmumble.crt" "$DIR/botmumble.key" "$DIR/env"
+chmod 600 "$DIR/botmumble.key" "$DIR/env"
 chmod -R o+rX "$DIR/venv" "$DIR/mumble_talk_logger.py"
 mkdir -p /var/log/mumble-server
 chown "$SVC_USER:$SVC_USER" /var/log/mumble-server 2>/dev/null || true
