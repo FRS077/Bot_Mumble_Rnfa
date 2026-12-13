@@ -1,6 +1,6 @@
 # BOT-RNFA — journal des prises de parole Mumble
 
-> **Version 1.0.0** — **Auteur : FRS077 Romuald** — créé le 12/12/2026
+> **Version 1.0.0** — **Auteur : FRS077 Romuald** — créé le 13/12/2026
 > Projet du réseau **RNFA** — <https://rnfa.fr>
 > Contact : fra485@orange.fr — GitHub : <https://github.com/FRS077>
 >
