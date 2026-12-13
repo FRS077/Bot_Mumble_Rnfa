@@ -1,0 +1,21 @@
+# =============================================================================
+#  BOT-RNFA v1.0.0 - Auteur : FRS077 Romuald - 12/12/2026
+#  RNFA - https://rnfa.fr - fra485@orange.fr - https://github.com/FRS077
+#  Copyright (c) 2026 FRS077 Romuald - Licence MIT
+# =============================================================================
+[Unit]
+Description=BOT-RNFA - log des prises de parole Mumble
+After=network-online.target mumble-server.service
+Wants=network-online.target
+
+[Service]
+User=mumble-server
+Group=mumble-server
+WorkingDirectory=/opt/mumble_talk_logger
+EnvironmentFile=/opt/mumble_talk_logger/env
+ExecStart=/opt/mumble_talk_logger/venv/bin/python /opt/mumble_talk_logger/mumble_talk_logger.py --host 127.0.0.1 --user BOT-RNFA --certfile /opt/mumble_talk_logger/bot-rnfa.crt --keyfile /opt/mumble_talk_logger/bot-rnfa.key --log /var/log/mumble-server/mumble_talk.log
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

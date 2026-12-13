@@ -1,0 +1,12 @@
+# Fichiers secrets : ne jamais publier
+env
+*.key
+*.crt
+*.pem
+# Environnement Python et fichiers générés
+venv/
+__pycache__/
+*.pyc
+# Logs
+*.log
+*.log.*
