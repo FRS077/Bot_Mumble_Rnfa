@@ -3,7 +3,7 @@
 #  BOT-RNFA - mumble_talk_logger.py
 #  Auteur   : FRS077 Romuald
 #  Version  : 1.0.0
-#  Création : 12/12/2026
+#  Création : 13/12/2026
 #  Projet   : RNFA - https://rnfa.fr
 #  Contact  : fra485@orange.fr
 #  GitHub   : https://github.com/FRS077
